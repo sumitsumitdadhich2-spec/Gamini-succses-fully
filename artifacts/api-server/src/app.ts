@@ -3,10 +3,15 @@ import cors from "cors";
 import pinoHttp from "pino-http";
 import path from "path";
 import { existsSync } from "fs";
+import { createProxyMiddleware, type RequestHandler } from "http-proxy-middleware";
 import router from "./routes";
 import { logger } from "./lib/logger";
 
 const app: Express = express();
+
+// Holds the Vite dev proxy in development so the HTTP server can forward
+// HMR websocket upgrades to it (see index.ts).
+export let viteProxy: RequestHandler | null = null;
 
 app.use(
   pinoHttp({
@@ -45,6 +50,17 @@ if (process.env.NODE_ENV === "production") {
       res.sendFile(path.join(frontendDist, "index.html"));
     });
   }
+} else {
+  // In development, proxy all non-API requests to the Vite dev server.
+  // The v0 preview hits the api-server port, so we forward the frontend
+  // (and Vite's HMR websocket) to Vite running on port 3000.
+  const VITE_TARGET = `http://localhost:${process.env.VITE_PORT || "3000"}`;
+  viteProxy = createProxyMiddleware({
+    target: VITE_TARGET,
+    changeOrigin: true,
+    ws: true,
+  });
+  app.use(viteProxy);
 }
 
 export default app;

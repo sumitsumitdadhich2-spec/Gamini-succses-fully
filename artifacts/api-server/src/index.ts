@@ -1,6 +1,6 @@
 import { createServer } from "http";
 import { WebSocketServer } from "ws";
-import app from "./app";
+import app, { viteProxy } from "./app";
 import { handleWsUpload } from "./ws-upload";
 import { logger } from "./lib/logger";
 
@@ -36,6 +36,10 @@ httpServer.on("upgrade", (request, socket, head) => {
     wss.handleUpgrade(request, socket, head, (ws) => {
       handleWsUpload(ws);
     });
+  } else if (viteProxy && typeof viteProxy.upgrade === "function") {
+    // Forward all other websocket upgrades (e.g. Vite HMR) to the Vite dev server
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    viteProxy.upgrade(request, socket as any, head);
   } else {
     socket.destroy();
   }
