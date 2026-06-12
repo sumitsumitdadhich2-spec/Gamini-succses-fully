@@ -45,30 +45,6 @@ if (process.env.NODE_ENV === "production") {
       res.sendFile(path.join(frontendDist, "index.html"));
     });
   }
-} else {
-  // In development, proxy all non-API requests to the Vite frontend dev server
-  const VITE_PORT = process.env.VITE_PORT || "3000";
-  const VITE_URL = `http://localhost:${VITE_PORT}`;
-  app.get("*", async (req, res) => {
-    try {
-      const url = `${VITE_URL}${req.originalUrl}`;
-      const response = await fetch(url, {
-        headers: { host: `localhost:${VITE_PORT}` },
-      });
-      const contentType = response.headers.get("content-type") || "";
-      res.status(response.status);
-      res.set("content-type", contentType);
-      const buffer = Buffer.from(await response.arrayBuffer());
-      res.send(buffer);
-    } catch {
-      // Vite not running yet — show a friendly message
-      res
-        .status(503)
-        .send(
-          "<html><body><h2>Starting dev server...</h2><p>The Vite frontend is starting up. Please refresh in a moment.</p><script>setTimeout(()=>location.reload(),2000)</script></body></html>",
-        );
-    }
-  });
 }
 
 export default app;

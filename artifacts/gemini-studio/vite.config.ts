@@ -5,24 +5,25 @@ import path from "path";
 import runtimeErrorOverlay from "@replit/vite-plugin-runtime-error-modal";
 import { spawn, execSync } from "child_process";
 
-const rawPort = process.env.PORT || "3000";
+// Always use port 3000 for the Vite dev server regardless of PORT env var
+// (the sandbox injects PORT=8080 for the api-server, which would conflict with Vite)
+const VITE_DEV_PORT = 3000;
 const basePath = process.env.BASE_PATH || "/";
 
-const port = Number(rawPort);
-
-if (Number.isNaN(port) || port <= 0) {
-  throw new Error(`Invalid PORT value: "${rawPort}"`);
-}
-
 // Start API server in background when vite starts (development only)
+// Skip if already started by the api-server dev script (SKIP_API_START=1)
 function startApiServer() {
   return {
     name: "start-api-server",
     configureServer() {
+      if (process.env.SKIP_API_START === "1") {
+        console.log("[vite] Skipping API server start (managed externally)");
+        return;
+      }
       // Check if API server is already running
       try {
-        execSync("curl -s http://localhost:8080/ >/dev/null 2>&1", { timeout: 2000 });
-        console.log("[vite] API server already running on port 8080");
+        execSync("curl -s http://localhost:8081/ >/dev/null 2>&1", { timeout: 2000 });
+        console.log("[vite] API server already running on port 8081");
         return;
       } catch {
         // Not running, start it
@@ -32,11 +33,11 @@ function startApiServer() {
       console.log("[vite] Starting API server from:", apiServerDir);
       
       // Build and start the API server
-      const child = spawn("sh", ["-c", "pnpm run build && PORT=8080 node --enable-source-maps ./dist/index.mjs"], {
+      const child = spawn("sh", ["-c", "pnpm run build && PORT=8081 node --enable-source-maps ./dist/index.mjs"], {
         cwd: apiServerDir,
         stdio: ["ignore", "pipe", "pipe"],
         detached: true,
-        env: { ...process.env, PORT: "8080", NODE_ENV: "development" },
+        env: { ...process.env, PORT: "8081", NODE_ENV: "development" },
       });
       
       child.stdout?.on("data", (data: Buffer) => {
@@ -91,7 +92,7 @@ export default defineConfig(async () => {
       emptyOutDir: true,
     },
     server: {
-      port,
+      port: VITE_DEV_PORT,
       strictPort: true,
       host: "0.0.0.0",
       allowedHosts: true,
@@ -105,14 +106,14 @@ export default defineConfig(async () => {
       },
       proxy: {
         "/api": {
-          target: "http://localhost:8080",
+          target: "http://localhost:8081",
           changeOrigin: true,
           ws: true,
         },
       },
     },
     preview: {
-      port,
+      port: VITE_DEV_PORT,
       host: "0.0.0.0",
       allowedHosts: true,
     },
